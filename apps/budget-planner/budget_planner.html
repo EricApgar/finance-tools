@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget Planner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #222222;
+    --border: #2e2e2e;
+    --border2: #3a3a3a;
+    --text: #f0ede8;
+    --text2: #888880;
+    --text3: #555550;
+    --accent: #c8f060;
+    --accent-dim: #8aab30;
+    --accent-bg: #1e2810;
+    --danger: #ff5f4e;
+    --danger-bg: #2a1210;
+    --info: #60b8f0;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── Layout ── */
+  .app { display: grid; grid-template-columns: 380px 1fr; min-height: 100vh; }
+
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--accent);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .income-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .income-label {
+    font-size: 12px;
+    color: var(--text2);
+    white-space: nowrap;
+    min-width: 80px;
+  }
+
+  .income-input-wrap {
+    position: relative;
+    flex: 1;
+  }
+
+  .income-input-wrap span {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+
+  input[type="number"], input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus, input[type="text"]:focus { border-color: var(--accent-dim); }
+  .income-input-wrap input { padding-left: 22px; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 3px;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+  .toggle-btn.active {
+    background: var(--accent);
+    color: #0f0f0f;
+    font-weight: 500;
+  }
+
+  .io-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .io-btn {
+    flex: 1;
+    padding: 7px 10px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .io-btn:hover { border-color: var(--accent-dim); color: var(--accent); }
+  .io-btn svg { width: 12px; height: 12px; flex-shrink: 0; }
+
+  /* ── Sections list ── */
+  .sections-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 12px 80px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .add-section-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px;
+    flex-shrink: 0;
+  }
+
+  .add-root-btn {
+    width: 100%;
+    padding: 10px;
+    border: 1px dashed var(--border2);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .add-root-btn:hover { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-bg); }
+
+  /* ── Section nodes ── */
+  .section-node { margin-bottom: 4px; position: relative; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.1s;
+    user-select: none;
+  }
+  .section-header:hover { background: var(--surface2); }
+  .section-header.selected { background: var(--accent-bg); outline: 1px solid var(--accent-dim); }
+
+  /* drag states */
+  .section-header.drag-over-into {
+    background: var(--accent-bg);
+    outline: 1px dashed var(--accent-dim);
+  }
+  .drop-line {
+    height: 2px;
+    background: var(--accent);
+    border-radius: 1px;
+    margin: 0 8px;
+    display: none;
+  }
+  .drop-line.visible { display: block; }
+
+  /* context menu */
+  .ctx-menu {
+    position: absolute;
+    z-index: 999;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    min-width: 160px;
+  }
+  .ctx-item {
+    padding: 9px 14px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.1s, color 0.1s;
+  }
+  .ctx-item:hover { background: var(--surface); color: var(--text); }
+  .ctx-item.danger { color: var(--danger); }
+  .ctx-item.danger:hover { background: var(--danger-bg); }
+
+  .chevron {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--text3);
+    transition: transform 0.15s;
+  }
+  .chevron.open { transform: rotate(90deg); }
+  .chevron-placeholder { width: 14px; flex-shrink: 0; }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid transparent;
+  }
+
+  .section-name {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .section-name.group { font-weight: 500; }
+
+  .section-amount {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text2);
+    white-space: nowrap;
+  }
+
+  .section-children { padding-left: 16px; }
+
+  /* ── Detail panel ── */
+  .detail {
+    background: var(--bg);
+    padding: 32px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .detail-title-wrap { flex: 1; }
+
+  .detail-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .detail-name-input {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+    padding: 0 0 4px;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .detail-name-input:focus { border-bottom-color: var(--accent-dim); }
+
+  .delete-btn {
+    padding: 8px 14px;
+    border: 1px solid var(--danger);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--danger);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .delete-btn:hover { background: var(--danger-bg); }
+
+  /* cost card (leaf node) */
+  .cost-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+  }
+
+  .cost-card-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .cost-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cost-prefix {
+    font-family: 'DM Mono', monospace;
+    font-size: 24px;
+    color: var(--text3);
+  }
+
+  .cost-input {
+    font-family: 'DM Mono', monospace;
+    font-size: 32px;
+    font-weight: 300;
+    color: var(--accent);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border2);
+    border-radius: 0;
+    padding: 0 0 4px;
+    width: 180px;
+    outline: none;
+    transition: border-color 0.15s;
+    -moz-appearance: textfield;
+  }
+  .cost-input::-webkit-outer-spin-button,
+  .cost-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .cost-input:focus { border-bottom-color: var(--accent-dim); }
+
+  .cost-period-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent-dim);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-dim);
+    border-radius: 4px;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+
+  .converted-note {
+    margin-top: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text3);
+  }
+
+  /* children group detail */
+  .group-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .group-card-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .child-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+    gap: 10px;
+  }
+  .child-row:last-child { border-bottom: none; }
+  .child-row:hover { background: var(--surface2); }
+
+  .child-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .child-name { flex: 1; font-size: 13px; color: var(--text); }
+  .child-amount { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); }
+  .child-arrow { color: var(--text3); font-size: 16px; }
+
+  .add-child-btn {
+    width: 100%;
+    padding: 12px 20px;
+    border: none;
+    border-top: 1px dashed var(--border2);
+    background: transparent;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .add-child-btn:hover { color: var(--accent); background: var(--accent-bg); }
+
+  /* summary stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .stat-value.green { color: var(--accent); }
+  .stat-value.red { color: var(--danger); }
+
+  /* chart */
+  .chart-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .chart-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .chart-body {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    height: 300px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .legend-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 160px;
+    max-width: 200px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: color 0.1s;
+    line-height: 1.3;
+  }
+  .legend-item:hover { color: var(--text); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-label { flex: 1; }
+  .legend-amount { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); white-space: nowrap; }
+
+  /* color picker popup */
+  .color-picker-popup {
+    z-index: 999;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+    display: flex;
+    gap: 6px;
+  }
+  .color-swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.1s, border-color 0.1s;
+    flex-shrink: 0;
+  }
+  .color-swatch:hover { transform: scale(1.2); }
+  .color-swatch.active { border-color: var(--text); }
+
+  /* empty state */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--text3);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-align: center;
+    padding: 60px 20px;
+  }
+  .empty-state svg { width: 40px; height: 40px; opacity: 0.3; }
+
+  /* breadcrumb */
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    flex-wrap: wrap;
+  }
+  .bc-item { cursor: pointer; transition: color 0.1s; }
+  .bc-item:hover { color: var(--accent); }
+  .bc-sep { color: var(--text3); }
+
+  /* modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .modal h3 {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .modal-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .modal-row { display: flex; flex-direction: column; }
+  .modal-type-row { display: flex; gap: 8px; }
+  .type-btn {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .type-btn.selected { border-color: var(--accent-dim); color: var(--accent); background: var(--accent-bg); }
+  .modal-actions { display: flex; gap: 8px; margin-top: 4px; }
+  .modal-ok {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #0f0f0f;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .modal-cancel {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  #import-file-input { display: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">◆ Budget Planner</div>
+
+      <div class="income-row">
+        <span class="income-label">Gross income</span>
+        <div class="income-input-wrap">
+          <span>$</span>
+          <input type="number" id="income-input" value="170000" step="1000">
+        </div>
+        <div class="toggle-row" style="min-width:130px;">
+          <button class="toggle-btn" id="btn-yearly" onclick="setView('yearly')">Yearly</button>
+          <button class="toggle-btn" id="btn-monthly" onclick="setView('monthly')">Monthly</button>
+        </div>
+      </div>
+
+      <div class="io-row">
+        <button class="io-btn" onclick="exportData()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 2v8M5 7l3 3 3-3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg>
+          Export JSON
+        </button>
+        <button class="io-btn" onclick="document.getElementById('import-file-input').click()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 10V2M5 5l3-3 3 3M2 11v2a1 1 0 001 1h10a1 1 0 001-1v-2"/></svg>
+          Import JSON
+        </button>
+        <button class="io-btn" style="color:var(--danger);border-color:var(--danger);" onclick="clearData()">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3,4 13,4"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1M6 7v5M10 7v5M4 4l1 9a1 1 0 001 1h4a1 1 0 001-1l1-9"/></svg>
+          Clear
+        </button>
+        <input type="file" id="import-file-input" accept=".json" onchange="importData(event)">
+      </div>
+    </div>
+
+    <div class="sections-scroll" id="sections-list"></div>
+
+    <div class="add-section-bar">
+      <button class="add-root-btn" onclick="openAddModal(null)">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="6" y1="1" x2="6" y2="11"/><line x1="1" y1="6" x2="11" y2="6"/></svg>
+        Add section
+      </button>
+    </div>
+  </aside>
+
+  <!-- ── Detail panel ── -->
+  <main class="detail" id="detail-panel">
+    <div class="empty-state" id="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+      <div>Select a section to edit it,<br>or add a new section to get started.</div>
+    </div>
+  </main>
+</div>
+
+<!-- ── Add section modal ── -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <h3>New section</h3>
+    <div class="modal-row">
+      <div class="modal-label">Name</div>
+      <input type="text" id="modal-name" placeholder="e.g. IL House Expenses" onkeydown="if(event.key==='Enter')confirmAdd()">
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Type</div>
+      <div class="modal-type-row">
+        <button class="type-btn selected" id="type-group" onclick="selectType('group')">Group<br><span style="font-size:10px;opacity:0.6">has sub-sections</span></button>
+        <button class="type-btn" id="type-leaf" onclick="selectType('leaf')">Expense<br><span style="font-size:10px;opacity:0.6">single cost</span></button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeAddModal()">Cancel</button>
+      <button class="modal-ok" onclick="confirmAdd()">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── Palette ── */
+const PALETTE = [
+  '#c8f060','#60b8f0','#f09060','#b060f0','#60f0c0',
+  '#f0c060','#f06090','#60c8f0','#a0f060','#f060c0',
+  '#80d0ff','#ffb380','#c8a0ff','#80ffcc','#ffd480',
+];
+
+const RAINBOW = [
+  '#ef4444', // red
+  '#f97316', // orange
+  '#eab308', // yellow
+  '#22c55e', // green
+  '#3b82f6', // blue
+  '#6366f1', // indigo
+  '#a855f7', // violet
+];
+
+let _colorPickerCleanup = null;
+
+function openColorPicker(node, anchorEl, wrapEl) {
+  // Close any existing picker
+  if (_colorPickerCleanup) { _colorPickerCleanup(); _colorPickerCleanup = null; }
+
+  const popup = document.createElement('div');
+  popup.className = 'color-picker-popup';
+  // Position relative to wrapEl (section-node, position:relative)
+  popup.style.position = 'absolute';
+  popup.style.top = anchorEl.offsetTop + anchorEl.offsetHeight + 4 + 'px';
+  popup.style.left = anchorEl.offsetLeft + 'px';
+  popup.style.zIndex = '999';
+
+  RAINBOW.forEach(hex => {
+    const swatch = document.createElement('div');
+    swatch.className = 'color-swatch' + (node.color === hex ? ' active' : '');
+    swatch.style.background = hex;
+    swatch.addEventListener('click', e => {
+      e.stopPropagation();
+      node.color = hex;
+      if (_colorPickerCleanup) { _colorPickerCleanup(); _colorPickerCleanup = null; }
+      render();
+    });
+    popup.appendChild(swatch);
+  });
+
+  wrapEl.style.position = 'relative';
+  wrapEl.appendChild(popup);
+
+  const close = (e) => {
+    if (!popup.contains(e.target) && e.target !== anchorEl) {
+      popup.remove();
+      document.removeEventListener('click', close, true);
+      _colorPickerCleanup = null;
+    }
+  };
+  setTimeout(() => document.addEventListener('click', close, true), 0);
+
+  _colorPickerCleanup = () => {
+    popup.remove();
+    document.removeEventListener('click', close, true);
+  };
+}
+
+/* ── State ── */
+let state = {
+  view: 'yearly',   // 'yearly' | 'monthly'
+  income: 170000,
+  sections: [],
+  selectedId: null,
+  chartFocusId: null,  // null = top-level overview; id = show that node's direct children
+};
+
+/* ── ID gen ── */
+let _id = 1;
+function uid() { return 'n' + (_id++); }
+
+/* ── Default data ── */
+function defaultData() {
+  return [
+    group('Taxes', [
+      leaf('Federal income tax', 42332, 'yearly'),
+      leaf('FICA', 13005, 'yearly'),
+    ]),
+    group('Retirement & Savings', [
+      leaf('Roth 401k', 23500, 'yearly'),
+      leaf('Backdoor Roth IRA', 7000, 'yearly'),
+      leaf('HSA', 3000, 'yearly'),
+    ]),
+    group('Charitable', [
+      leaf('Donor Advised Fund', 5000, 'yearly'),
+    ]),
+    group('IL House Expenses', [
+      leaf('Mortgage', 2500, 'monthly'),
+      leaf('Utilities', 200, 'monthly'),
+      leaf('Home insurance', 3000, 'yearly'),
+      leaf('Car insurance', 350, 'yearly'),
+    ]),
+    group('TX Expenses', [
+      leaf('Rent', 1800, 'monthly'),
+      leaf('Car payment', 751.94, 'monthly'),
+      leaf('Car insurance', 1800, 'yearly'),
+    ]),
+  ];
+}
+
+function group(name, children) {
+  return { id: uid(), type: 'group', name, color: nextColor(), children };
+}
+function leaf(name, amount, period) {
+  return { id: uid(), type: 'leaf', name, color: nextColor(), amount, period };
+}
+
+let _colorIdx = 0;
+function nextColor() { return PALETTE[_colorIdx++ % PALETTE.length]; }
+
+/* ── View helpers ── */
+function setView(v) {
+  state.view = v;
+  document.getElementById('btn-yearly').classList.toggle('active', v === 'yearly');
+  document.getElementById('btn-monthly').classList.toggle('active', v === 'monthly');
+  render();
+}
+
+function toYearly(amount, period) {
+  return period === 'monthly' ? amount * 12 : amount;
+}
+function toMonthly(amount, period) {
+  return period === 'yearly' ? amount / 12 : amount;
+}
+
+function nodeYearly(node) {
+  if (node.type === 'leaf') return toYearly(node.amount, node.period);
+  return node.children.reduce((s, c) => s + nodeYearly(c), 0);
+}
+function nodeMonthly(node) { return nodeYearly(node) / 12; }
+function nodeDisplay(node) {
+  return state.view === 'yearly' ? nodeYearly(node) : nodeMonthly(node);
+}
+
+function fmt(n) {
+  return '$' + Math.round(n).toLocaleString();
+}
+function fmtDec(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* ── Find node ── */
+function findNode(id, nodes, path) {
+  for (const n of nodes) {
+    const p = [...path, n];
+    if (n.id === id) return { node: n, path: p };
+    if (n.type === 'group') {
+      const r = findNode(id, n.children, p);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+function findParent(id, nodes, parent) {
+  for (const n of nodes) {
+    if (n.type === 'group') {
+      if (n.children.some(c => c.id === id)) return n;
+      const r = findParent(id, n.children, n);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+function removeNode(id, nodes) {
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i].id === id) { nodes.splice(i, 1); return true; }
+    if (nodes[i].type === 'group' && removeNode(id, nodes[i].children)) return true;
+  }
+  return false;
+}
+
+function findNodeByName(name, nodes) {
+  for (const n of nodes) {
+    if (n.name === name) return n;
+    if (n.type === 'group') {
+      const r = findNodeByName(name, n.children);
+      if (r) return r;
+    }
+  }
+  return null;
+}
+
+function flatLeaves(nodes) {
+  const out = [];
+  for (const n of nodes) {
+    if (n.type === 'leaf') out.push(n);
+    else out.push(...flatLeaves(n.children));
+  }
+  return out;
+}
+
+/* ── Render sidebar ── */
+function renderSidebar() {
+  const el = document.getElementById('sections-list');
+  el.innerHTML = '';
+  state.sections.forEach(n => el.appendChild(renderNode(n, 0)));
+}
+
+function renderNode(node, depth) {
+  const wrap = document.createElement('div');
+  wrap.className = 'section-node';
+  wrap.dataset.id = node.id;
+
+  // Drop line above this node
+  const dropLineAbove = document.createElement('div');
+  dropLineAbove.className = 'drop-line';
+  wrap.appendChild(dropLineAbove);
+
+  const hdr = document.createElement('div');
+  hdr.className = 'section-header' + (node.id === state.selectedId ? ' selected' : '');
+  hdr.style.paddingLeft = (8 + depth * 14) + 'px';
+  hdr.draggable = true;
+
+  // ── Click to select / deselect ──
+  hdr.addEventListener('click', () => {
+    if (node.id === state.selectedId) {
+      state.selectedId = null;
+      state.chartFocusId = null;
+    } else {
+      state.selectedId = node.id;
+      state.chartFocusId = node.id;
+    }
+    render();
+  });
+
+  // ── Right-click context menu ──
+  hdr.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    openContextMenu(node, wrap);
+  });
+
+  // ── Drag source ──
+  hdr.addEventListener('dragstart', e => {
+    e.stopPropagation();
+    drag.id = node.id;
+    drag.el = wrap;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', node.id);
+    setTimeout(() => { if (wrap.parentNode) wrap.style.opacity = '0.4'; }, 0);
+  });
+
+  hdr.addEventListener('dragend', () => {
+    wrap.style.opacity = '';
+    clearDropIndicators();
+    drag.id = null;
+    drag.el = null;
+  });
+
+  // ── Drop target ──
+  let _enterCount = 0;
+
+  hdr.addEventListener('dragenter', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!drag.id || drag.id === node.id) return;
+    _enterCount++;
+    const pos = dropPosition(e, hdr);
+    showDropIndicator(pos, hdr, dropLineAbove);
+  });
+
+  hdr.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!drag.id || drag.id === node.id) return;
+    e.dataTransfer.dropEffect = 'move';
+    const pos = dropPosition(e, hdr);
+    showDropIndicator(pos, hdr, dropLineAbove);
+  });
+
+  hdr.addEventListener('dragleave', e => {
+    e.stopPropagation();
+    _enterCount--;
+    if (_enterCount <= 0) {
+      _enterCount = 0;
+      hdr.classList.remove('drag-over-into');
+      dropLineAbove.classList.remove('visible');
+    }
+  });
+
+  hdr.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    _enterCount = 0;
+    if (!drag.id || drag.id === node.id) return;
+    const pos = dropPosition(e, hdr);
+    performDrop(drag.id, node.id, pos);
+    clearDropIndicators();
+  });
+
+  // ── Chevron ──
+  if (node.type === 'group') {
+    const chev = document.createElement('span');
+    chev.innerHTML = `<svg class="chevron ${node._open !== false ? 'open' : ''}" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="4,2 8,6 4,10"/></svg>`;
+    chev.addEventListener('click', e => { e.stopPropagation(); node._open = node._open === false ? true : false; render(); });
+    hdr.appendChild(chev);
+  } else {
+    const ph = document.createElement('span');
+    ph.className = 'chevron-placeholder';
+    hdr.appendChild(ph);
+  }
+
+  // ── Color dot ──
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.style.background = node.color;
+  dot.title = 'Change color';
+  dot.style.cursor = 'pointer';
+  dot.addEventListener('click', e => {
+    e.stopPropagation();
+    openColorPicker(node, hdr, wrap);
+  });
+  hdr.appendChild(dot);
+
+  const name = document.createElement('span');
+  name.className = 'section-name' + (node.type === 'group' ? ' group' : '');
+  name.textContent = node.name;
+  hdr.appendChild(name);
+
+  const amt = document.createElement('span');
+  amt.className = 'section-amount';
+  amt.textContent = fmt(nodeDisplay(node)) + (state.view === 'yearly' ? '/yr' : '/mo');
+  hdr.appendChild(amt);
+
+  wrap.appendChild(hdr);
+
+  if (node.type === 'group' && node._open !== false) {
+    const children = document.createElement('div');
+    children.className = 'section-children';
+    node.children.forEach(c => children.appendChild(renderNode(c, depth + 1)));
+
+    // Drop zone at bottom of children list
+    const dropBottom = document.createElement('div');
+    dropBottom.className = 'drop-line';
+    dropBottom.style.marginLeft = (8 + (depth + 1) * 14) + 'px';
+    let _bcEnter = 0;
+    dropBottom.addEventListener('dragenter', e => { e.preventDefault(); _bcEnter++; dropBottom.classList.add('visible'); });
+    dropBottom.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+    dropBottom.addEventListener('dragleave', () => { _bcEnter--; if (_bcEnter <= 0) { _bcEnter = 0; dropBottom.classList.remove('visible'); } });
+    dropBottom.addEventListener('drop', e => {
+      e.preventDefault(); e.stopPropagation();
+      _bcEnter = 0; dropBottom.classList.remove('visible');
+      if (drag.id && drag.id !== node.id) performDrop(drag.id, node.id, 'into-bottom');
+    });
+    children.appendChild(dropBottom);
+    wrap.appendChild(children);
+  }
+
+  return wrap;
+}
+
+// ── Drag state ──
+const drag = { id: null, el: null };
+
+function dropPosition(e, hdr) {
+  const rect = hdr.getBoundingClientRect();
+  const y = e.clientY - rect.top;
+  const third = rect.height / 3;
+  if (y < third) return 'before';
+  if (y > third * 2) return 'after';
+  return 'into';
+}
+
+function showDropIndicator(pos, hdr, dropLineAbove) {
+  clearDropIndicators();
+  if (pos === 'before') {
+    dropLineAbove.classList.add('visible');
+  } else if (pos === 'into') {
+    hdr.classList.add('drag-over-into');
+  } else {
+    // 'after' — show line below; find or create dropLineBelow
+    const wrap = hdr.parentNode;
+    let lineBelow = wrap.querySelector('.drop-line-below');
+    if (!lineBelow) {
+      lineBelow = document.createElement('div');
+      lineBelow.className = 'drop-line drop-line-below';
+      hdr.after(lineBelow);
+    }
+    lineBelow.classList.add('visible');
+  }
+}
+
+function clearDropIndicators() {
+  document.querySelectorAll('.drop-line').forEach(l => l.classList.remove('visible'));
+  document.querySelectorAll('.drag-over-into').forEach(h => h.classList.remove('drag-over-into'));
+  document.querySelectorAll('.drop-line-below').forEach(l => l.remove());
+}
+
+function performDrop(dragId, targetId, pos) {
+  // Pull the dragged node out of tree
+  const dragResult = findNode(dragId, state.sections, []);
+  if (!dragResult) return;
+  const dragNode = dragResult.node;
+
+  // Don't drop a group into its own descendant
+  if (pos === 'into' || pos === 'into-bottom') {
+    const targetResult = findNode(targetId, state.sections, []);
+    if (!targetResult) return;
+    const targetNode = targetResult.node;
+    if (isDescendant(dragId, targetNode)) return;
+    // Can only drop INTO a group
+    if (targetNode.type !== 'group') {
+      // Treat as 'after' instead
+      pos = 'after';
+    }
+  }
+
+  removeNode(dragId, state.sections);
+
+  const targetResult = findNode(targetId, state.sections, []);
+  if (!targetResult) { state.sections.push(dragNode); render(); return; }
+  const targetNode = targetResult.node;
+  const targetPath = targetResult.path;
+  const parentNode = targetPath.length > 1 ? targetPath[targetPath.length - 2] : null;
+  const siblings = parentNode ? parentNode.children : state.sections;
+  const targetIdx = siblings.indexOf(targetNode);
+
+  if (pos === 'into' || pos === 'into-bottom') {
+    targetNode.children.push(dragNode);
+    targetNode._open = true;
+  } else if (pos === 'before') {
+    siblings.splice(targetIdx, 0, dragNode);
+  } else {
+    siblings.splice(targetIdx + 1, 0, dragNode);
+  }
+  render();
+}
+
+function isDescendant(id, node) {
+  if (node.type !== 'group') return false;
+  for (const c of node.children) {
+    if (c.id === id) return true;
+    if (isDescendant(id, c)) return true;
+  }
+  return false;
+}
+
+// ── Context menu ──
+let _ctxCleanup = null;
+
+function openContextMenu(node, wrapEl) {
+  if (_ctxCleanup) { _ctxCleanup(); _ctxCleanup = null; }
+
+  const parent = findParent(node.id, state.sections, null);
+  const menu = document.createElement('div');
+  menu.className = 'ctx-menu';
+  menu.style.top = '100%';
+  menu.style.left = '8px';
+
+  const makeItem = (icon, label, cls, onClick) => {
+    const item = document.createElement('div');
+    item.className = 'ctx-item' + (cls ? ' ' + cls : '');
+    item.innerHTML = `${icon} ${label}`;
+    item.addEventListener('click', e => { e.stopPropagation(); _ctxCleanup(); onClick(); });
+    menu.appendChild(item);
+  };
+
+  // Convert type
+  if (node.type === 'leaf') {
+    makeItem('⊞', 'Convert to group', '', () => {
+      node.type = 'group';
+      node.children = [];
+      node._open = true;
+      delete node.amount;
+      delete node.period;
+      render();
+    });
+  } else {
+    makeItem('⊟', 'Convert to expense', '', () => {
+      node.type = 'leaf';
+      node.amount = 0;
+      node.period = state.view;
+      delete node.children;
+      delete node._open;
+      render();
+    });
+  }
+
+  // Un-nest (only if has a parent)
+  if (parent) {
+    makeItem('↑', 'Un-nest (move to parent level)', '', () => {
+      removeNode(node.id, state.sections);
+      const parentResult = findNode(parent.id, state.sections, []);
+      if (parentResult) {
+        const grandparentPath = parentResult.path;
+        const grandparent = grandparentPath.length > 1 ? grandparentPath[grandparentPath.length - 2] : null;
+        const siblings = grandparent ? grandparent.children : state.sections;
+        const parentIdx = siblings.indexOf(parentResult.node);
+        siblings.splice(parentIdx + 1, 0, node);
+      } else {
+        state.sections.push(node);
+      }
+      render();
+    });
+  }
+
+  makeItem('✕', 'Delete', 'danger', () => {
+    removeNode(node.id, state.sections);
+    if (state.selectedId === node.id) { state.selectedId = null; state.chartFocusId = null; }
+    render();
+  });
+
+  wrapEl.appendChild(menu);
+
+  const close = (e) => {
+    if (!menu.contains(e.target)) {
+      menu.remove();
+      document.removeEventListener('click', close, true);
+      _ctxCleanup = null;
+    }
+  };
+  setTimeout(() => document.addEventListener('click', close, true), 0);
+  _ctxCleanup = () => { menu.remove(); document.removeEventListener('click', close, true); };
+}
+
+/* ── Render detail ── */
+function renderDetail() {
+  const panel = document.getElementById('detail-panel');
+
+  if (!state.selectedId) {
+    panel.innerHTML = '';
+    panel.appendChild(renderSummary());
+    return;
+  }
+
+  const result = findNode(state.selectedId, state.sections, []);
+  if (!result) { state.selectedId = null; renderDetail(); return; }
+  const { node, path } = result;
+
+  panel.innerHTML = '';
+
+  // breadcrumb
+  const bc = document.createElement('div');
+  bc.className = 'breadcrumb';
+  path.forEach((p, i) => {
+    const item = document.createElement('span');
+    item.className = 'bc-item';
+    item.textContent = p.name;
+    item.addEventListener('click', () => { state.selectedId = p.id; state.chartFocusId = p.id; render(); });
+    bc.appendChild(item);
+    if (i < path.length - 1) {
+      const sep = document.createElement('span');
+      sep.className = 'bc-sep';
+      sep.textContent = '›';
+      bc.appendChild(sep);
+    }
+  });
+  panel.appendChild(bc);
+
+  // header
+  const hdr = document.createElement('div');
+  hdr.className = 'detail-header';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'detail-title-wrap';
+
+  const tag = document.createElement('div');
+  tag.className = 'detail-tag';
+  tag.textContent = node.type === 'group' ? 'Group section' : 'Expense';
+  titleWrap.appendChild(tag);
+
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.className = 'detail-name-input';
+  nameInput.value = node.name;
+  nameInput.addEventListener('input', e => { node.name = e.target.value; renderSidebar(); renderChart(); });
+  titleWrap.appendChild(nameInput);
+  hdr.appendChild(titleWrap);
+
+  const delBtn = document.createElement('button');
+  delBtn.className = 'delete-btn';
+  delBtn.textContent = 'Delete';
+  delBtn.addEventListener('click', () => {
+    removeNode(node.id, state.sections);
+    state.selectedId = null;
+    state.chartFocusId = null;
+    render();
+  });
+  hdr.appendChild(delBtn);
+  panel.appendChild(hdr);
+
+  // cost (leaf) or children (group)
+  if (node.type === 'leaf') {
+    const card = document.createElement('div');
+    card.className = 'cost-card';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'cost-card-label';
+    lbl.textContent = 'Cost · entered as ' + state.view;
+    card.appendChild(lbl);
+
+    const row = document.createElement('div');
+    row.className = 'cost-input-row';
+
+    const prefix = document.createElement('span');
+    prefix.className = 'cost-prefix';
+    prefix.textContent = '$';
+    row.appendChild(prefix);
+
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'cost-input';
+    inp.step = '0.01';
+    inp.value = state.view === 'yearly'
+      ? toYearly(node.amount, node.period).toFixed(2)
+      : toMonthly(node.amount, node.period).toFixed(2);
+
+    inp.addEventListener('input', e => {
+      const val = parseFloat(e.target.value) || 0;
+      // Always store as entered period = current view
+      node.period = state.view;
+      node.amount = val;
+      convNote.textContent = state.view === 'yearly'
+        ? '≈ ' + fmtDec(val / 12) + ' / month'
+        : '≈ ' + fmtDec(val * 12) + ' / year';
+      renderSidebar();
+      renderChart();
+    });
+    row.appendChild(inp);
+
+    const badge = document.createElement('span');
+    badge.className = 'cost-period-badge';
+    badge.textContent = '/ ' + state.view.replace('ly','');
+    row.appendChild(badge);
+
+    card.appendChild(row);
+
+    const convNote = document.createElement('div');
+    convNote.className = 'converted-note';
+    const displayVal = state.view === 'yearly'
+      ? toYearly(node.amount, node.period)
+      : toMonthly(node.amount, node.period);
+    convNote.textContent = state.view === 'yearly'
+      ? '≈ ' + fmtDec(displayVal / 12) + ' / month'
+      : '≈ ' + fmtDec(displayVal * 12) + ' / year';
+    card.appendChild(convNote);
+    panel.appendChild(card);
+  } else {
+    // group: show children list
+    const card = document.createElement('div');
+    card.className = 'group-card';
+
+    const ghdr = document.createElement('div');
+    ghdr.className = 'group-card-header';
+    ghdr.innerHTML = '<span>Sub-sections</span><span>' + fmt(nodeDisplay(node)) + (state.view === 'yearly' ? ' / yr' : ' / mo') + '</span>';
+    card.appendChild(ghdr);
+
+    node.children.forEach(child => {
+      const row = document.createElement('div');
+      row.className = 'child-row';
+      row.addEventListener('click', () => { state.selectedId = child.id; state.chartFocusId = child.id; render(); });
+
+      const cdot = document.createElement('span');
+      cdot.className = 'child-dot';
+      cdot.style.background = child.color;
+      row.appendChild(cdot);
+
+      const cname = document.createElement('span');
+      cname.className = 'child-name';
+      cname.textContent = child.name;
+      row.appendChild(cname);
+
+      const camt = document.createElement('span');
+      camt.className = 'child-amount';
+      camt.textContent = fmt(nodeDisplay(child)) + (state.view === 'yearly' ? '/yr' : '/mo');
+      row.appendChild(camt);
+
+      const arr = document.createElement('span');
+      arr.className = 'child-arrow';
+      arr.textContent = '›';
+      row.appendChild(arr);
+
+      card.appendChild(row);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-child-btn';
+    addBtn.innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="5" y1="1" x2="5" y2="9"/><line x1="1" y1="5" x2="9" y2="5"/></svg> Add sub-section';
+    addBtn.addEventListener('click', () => openAddModal(node.id));
+    card.appendChild(addBtn);
+    panel.appendChild(card);
+  }
+
+  // stats
+  panel.appendChild(renderStats());
+  panel.appendChild(renderChartEl());
+}
+
+function renderSummary() {
+  const wrap = document.createElement('div');
+  wrap.style.display = 'flex';
+  wrap.style.flexDirection = 'column';
+  wrap.style.gap = '28px';
+
+  const tag = document.createElement('div');
+  tag.className = 'detail-tag';
+  tag.textContent = 'Overview';
+  wrap.appendChild(tag);
+
+  const ttl = document.createElement('div');
+  ttl.style.cssText = 'font-size:26px;font-weight:600;color:var(--text)';
+  ttl.textContent = 'Budget summary';
+  wrap.appendChild(ttl);
+
+  wrap.appendChild(renderStats());
+  wrap.appendChild(renderChartEl());
+  return wrap;
+}
+
+function renderStats() {
+  const income = state.income;
+  const totalYearly = state.sections.reduce((s, n) => s + nodeYearly(n), 0);
+  const remaining = income - totalYearly;
+  const disp = state.view === 'yearly';
+
+  const grid = document.createElement('div');
+  grid.className = 'stats-grid';
+
+  const cards = [
+    { label: 'Gross income', value: fmt(disp ? income : income / 12), cls: '' },
+    { label: 'Total expenses', value: fmt(disp ? totalYearly : totalYearly / 12), cls: remaining < 0 ? 'red' : '' },
+    { label: 'Unallocated', value: fmt(disp ? remaining : remaining / 12), cls: remaining >= 0 ? 'green' : 'red' },
+  ];
+
+  cards.forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'stat-card';
+    card.innerHTML = `<div class="stat-label">${c.label} · ${state.view}</div><div class="stat-value ${c.cls}">${c.value}</div>`;
+    grid.appendChild(card);
+  });
+  return grid;
+}
+
+/* ── Chart ── */
+let chartInstance = null;
+let chartCanvas = null;
+
+function renderChartEl() {
+  const wrap = document.createElement('div');
+  wrap.className = 'chart-wrap';
+
+  const title = document.createElement('div');
+  title.className = 'chart-title';
+  title.id = 'pie-chart-title';
+  title.textContent = 'Expense breakdown · ' + state.view;
+  wrap.appendChild(title);
+
+  const body = document.createElement('div');
+  body.className = 'chart-body';
+
+  const legend = document.createElement('div');
+  legend.className = 'legend-grid';
+  legend.id = 'pie-legend';
+  body.appendChild(legend);
+
+  const canvasWrap = document.createElement('div');
+  canvasWrap.className = 'chart-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvas.id = 'pie-canvas';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Budget pie chart');
+  canvasWrap.appendChild(canvas);
+  body.appendChild(canvasWrap);
+
+  wrap.appendChild(body);
+  chartCanvas = canvas;
+  return wrap;
+}
+
+function renderChart() {
+  if (!chartCanvas) return;
+  const ctx = chartCanvas.getContext('2d');
+
+  // Determine which nodes to slice: direct children of focused node, or top-level
+  let chartNodes, scopeLabel, isLeafFocus = false;
+  if (state.chartFocusId) {
+    const result = findNode(state.chartFocusId, state.sections, []);
+    if (result && result.node.type === 'group' && result.node.children.length > 0) {
+      chartNodes = result.node.children;
+      scopeLabel = result.node.name;
+    } else if (result && result.node.type === 'leaf') {
+      // Focused on a leaf: show it alone
+      chartNodes = [result.node];
+      scopeLabel = result.node.name;
+      isLeafFocus = true;
+    } else {
+      chartNodes = state.sections;
+      scopeLabel = null;
+    }
+  } else {
+    chartNodes = state.sections;
+    scopeLabel = null;
+  }
+
+  const labels = [], data = [], colors = [], borders = [];
+  chartNodes.forEach(n => {
+    labels.push(n.name);
+    data.push(Math.max(0, nodeDisplay(n)));
+    colors.push(n.color);
+    borders.push(n.color);
+  });
+
+  // Only show unallocated slice at top-level overview
+  if (!state.chartFocusId) {
+    const total = data.reduce((a, b) => a + b, 0);
+    const income = state.view === 'yearly' ? state.income : state.income / 12;
+    const unalloc = Math.max(0, income - total);
+    if (unalloc > 0) {
+      labels.push('Unallocated');
+      data.push(unalloc);
+      colors.push('#2e2e2e');
+      borders.push('#3a3a3a');
+    }
+  }
+
+  // Update chart title
+  const titleEl = document.getElementById('pie-chart-title');
+  if (titleEl) {
+    if (scopeLabel) {
+      titleEl.textContent = scopeLabel + ' · breakdown · ' + state.view;
+    } else {
+      titleEl.textContent = 'Expense breakdown · ' + state.view;
+    }
+  }
+
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+  chartInstance = new Chart(ctx, {
+    type: 'pie',
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: colors, borderColor: borders, borderWidth: 2, hoverOffset: 8 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const val = ctx.parsed;
+              const t = data.reduce((a, b) => a + b, 0);
+              const pct = t > 0 ? ((val / t) * 100).toFixed(1) : '0.0';
+              return ` ${fmt(val)} (${pct}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+
+  // Custom legend — clicking a legend item drills into that node
+  const legendEl = document.getElementById('pie-legend');
+  if (legendEl) {
+    legendEl.innerHTML = '';
+    labels.forEach((lbl, i) => {
+      const item = document.createElement('div');
+      item.className = 'legend-item';
+      item.innerHTML = `<span class="legend-dot" style="background:${colors[i]}"></span><span class="legend-label">${lbl}<br><span class="legend-amount">${fmt(data[i])}</span></span>`;
+      item.addEventListener('click', () => {
+        const match = findNodeByName(lbl, chartNodes);
+        if (match && match.type === 'group') {
+          state.selectedId = match.id;
+          state.chartFocusId = match.id;
+          render();
+        }
+      });
+      legendEl.appendChild(item);
+    });
+  }
+}
+
+/* ── Add modal ── */
+let _addParentId = null;
+let _addType = 'group';
+
+function openAddModal(parentId) {
+  _addParentId = parentId;
+  _addType = 'group';
+  selectType('group');
+  document.getElementById('modal-name').value = '';
+  document.getElementById('add-modal').classList.add('open');
+  setTimeout(() => document.getElementById('modal-name').focus(), 50);
+}
+
+function closeAddModal() {
+  document.getElementById('add-modal').classList.remove('open');
+}
+
+function selectType(t) {
+  _addType = t;
+  document.getElementById('type-group').classList.toggle('selected', t === 'group');
+  document.getElementById('type-leaf').classList.toggle('selected', t === 'leaf');
+}
+
+function confirmAdd() {
+  const name = document.getElementById('modal-name').value.trim() || 'New section';
+  const node = _addType === 'group'
+    ? { id: uid(), type: 'group', name, color: nextColor(), children: [], _open: true }
+    : { id: uid(), type: 'leaf', name, color: nextColor(), amount: 0, period: state.view };
+
+  if (_addParentId) {
+    const result = findNode(_addParentId, state.sections, []);
+    if (result && result.node.type === 'group') {
+      result.node.children.push(node);
+      result.node._open = true;
+    }
+  } else {
+    state.sections.push(node);
+  }
+  state.selectedId = node.id;
+  closeAddModal();
+  render();
+}
+
+/* ── Import / Export ── */
+function exportData() {
+  const payload = { income: state.income, view: state.view, sections: state.sections };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'budget.json';
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.sections) {
+        state.income = data.income || state.income;
+        state.sections = data.sections;
+        state.view = data.view || state.view;
+        state.selectedId = null;
+        state.chartFocusId = null;
+        // Recalculate max id to avoid collisions
+        _id = maxId(state.sections) + 1;
+        document.getElementById('income-input').value = state.income;
+        setView(state.view);
+        render();
+      }
+    } catch { alert('Invalid JSON file.'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function maxId(nodes) {
+  let m = 0;
+  nodes.forEach(n => {
+    const num = parseInt(n.id.replace('n', '')) || 0;
+    m = Math.max(m, num);
+    if (n.type === 'group') m = Math.max(m, maxId(n.children));
+  });
+  return m;
+}
+
+function clearData() {
+  if (!confirm('Clear all data and start fresh?')) return;
+  state.income = 0;
+  state.sections = [];
+  state.selectedId = null;
+  state.chartFocusId = null;
+  _colorIdx = 0;
+  _id = 1;
+  document.getElementById('income-input').value = 0;
+  render();
+}
+
+
+function render() {
+  document.getElementById('income-input').value = state.income;
+  renderSidebar();
+  renderDetail();
+  // chart renders after DOM settles
+  setTimeout(renderChart, 0);
+}
+
+/* ── Init ── */
+document.getElementById('income-input').addEventListener('input', e => {
+  state.income = parseFloat(e.target.value) || 0;
+  render();
+});
+
+document.getElementById('add-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('add-modal')) closeAddModal();
+});
+
+state.sections = [];
+state.income = 0;
+document.getElementById('income-input').value = 0;
+setView('yearly');
+</script>
+</body>
+</html>
